@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>a very important question</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="bg-doodles"></div>
+
+<div class="stage">
+  <div class="card">
+
+    <!-- SCREEN 1: name entry -->
+    <div class="screen active" id="screen-name">
+      <div class="eyebrow">Step 1 of 2</div>
+      <h1>Before we begin, who's reading this? 👀</h1>
+      <input type="text" id="name-input" placeholder="Type your name here" maxlength="24" />
+      <br/>
+      <button class="btn-primary" id="continue-btn" disabled>Continue →</button>
+    </div>
+
+    <!-- SCREEN 2: the question -->
+    <div class="screen" id="screen-question">
+      <div class="big-emoji">🐝</div>
+      <div class="eyebrow">Step 2 of 2</div>
+      <h1 id="question-text">okay <span class="highlight" id="name-slot">friend</span>, will you go on a date with me?</h1>
+      <div class="btn-row">
+        <button class="btn-primary" id="yes-btn">Yes obviously 💕</button>
+        <button id="no-btn">No</button>
+      </div>
+      <div class="no-caption" id="no-caption"></div>
+    </div>
+
+    <!-- SCREEN 3: pick a date -->
+    <div class="screen" id="screen-date">
+      <div class="big-emoji">📅</div>
+      <h1>yay! now, when are you free?</h1>
+      <p class="helper-text">pick a day that works for you — I'll follow up to lock in the details</p>
+      <input type="date" id="date-input" />
+      <br/>
+      <button class="btn-primary" id="submit-btn">Send it 💌</button>
+      <div class="status-text" id="status-text"></div>
+    </div>
+
+    <!-- SCREEN 4: celebration -->
+    <div class="screen" id="screen-yes">
+      <div class="big-emoji">🎉</div>
+      <p class="yay-text">yesss!!</p>
+      <h1 id="yes-text">it's a date, <span class="highlight" id="name-slot-2">friend</span>. I'll pick the time and place — you just show up cute 🥰</h1>
+    </div>
+
+  </div>
+</div>
+
+<canvas id="confetti-canvas"></canvas>
+
+<script>
+  // ---------- background doodles ----------
+  const doodleEmojis = ['💛','✨','🐝','💗','🌸','⭐'];
+  const doodleContainer = document.getElementById('bg-doodles');
+  for (let i = 0; i < 14; i++){
+    const el = document.createElement('div');
+    el.className = 'doodle';
+    el.textContent = doodleEmojis[Math.floor(Math.random() * doodleEmojis.length)];
+    el.style.left = Math.random() * 96 + 'vw';
+    el.style.top = Math.random() * 92 + 'vh';
+    el.style.animationDelay = (Math.random() * 6) + 's';
+    el.style.animationDuration = (6 + Math.random() * 5) + 's';
+    doodleContainer.appendChild(el);
+  }
+
+  // ---------- screen flow ----------
+  // 👉 Replace this with your own Formspree endpoint (from formspree.io) before publishing.
+  const FORMSPREE_ENDPOINT = "https://formspree.io/f/maqrolzb";
+
+  const nameInput = document.getElementById('name-input');
+  const continueBtn = document.getElementById('continue-btn');
+  const screenName = document.getElementById('screen-name');
+  const screenQuestion = document.getElementById('screen-question');
+  const screenDate = document.getElementById('screen-date');
+  const screenYes = document.getElementById('screen-yes');
+  const nameSlot = document.getElementById('name-slot');
+  const nameSlot2 = document.getElementById('name-slot-2');
+  let visitorName = 'friend';
+
+  nameInput.addEventListener('input', () => {
+    continueBtn.disabled = nameInput.value.trim().length === 0;
+  });
+  nameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !continueBtn.disabled) continueBtn.click();
+  });
+
+  continueBtn.addEventListener('click', () => {
+    visitorName = nameInput.value.trim() || 'friend';
+    nameSlot.textContent = visitorName;
+    nameSlot2.textContent = visitorName;
+    screenName.classList.remove('active');
+    screenQuestion.classList.add('active');
+  });
+
+  // ---------- dodging No button ----------
+  const noBtn = document.getElementById('no-btn');
+  const yesBtn = document.getElementById('yes-btn');
+  const btnRow = document.querySelector('.btn-row');
+  const noCaption = document.getElementById('no-caption');
+  const captions = [
+    "wait, really?",
+    "are you sure?",
+    "think about it...",
+    "last chance!",
+    "c'mon now",
+    "you missed it 😏",
+    "so close",
+    "ok fine, catch me then",
+    "okay this is just embarrassing for you",
+    "the button believes in true love, apparently"
+  ];
+  let dodgeCount = 0;
+  let noBtnFloating = false;
+
+  function dodge(){
+    dodgeCount++;
+    const rowRect = btnRow.getBoundingClientRect();
+    const cardRect = document.querySelector('.card').getBoundingClientRect();
+
+    if (!noBtnFloating){
+      // switch to fixed positioning within the card bounds the first time
+      noBtnFloating = true;
+      noBtn.style.position = 'fixed';
+      noBtn.style.left = rowRect.left + 'px';
+      noBtn.style.top = rowRect.top + 'px';
+      noBtn.style.margin = '0';
+    }
+
+    const btnW = noBtn.offsetWidth;
+    const btnH = noBtn.offsetHeight;
+    const pad = 12;
+    const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const maxX = vw - btnW - pad;
+    const maxY = vh - btnH - pad;
+    const newX = Math.max(pad, Math.random() * maxX);
+    const newY = Math.max(pad, Math.random() * maxY);
+    noBtn.style.left = newX + 'px';
+    noBtn.style.top = newY + 'px';
+
+    // shrink slightly each time, floor at 0.5 scale
+    const scale = Math.max(0.5, 1 - dodgeCount * 0.04);
+    noBtn.style.transform = `scale(${scale})`;
+
+    noCaption.textContent = captions[Math.min(dodgeCount - 1, captions.length - 1)];
+  }
+
+  noBtn.addEventListener('mouseenter', dodge);
+  noBtn.addEventListener('click', dodge);
+
+  // touch devices don't have "hover", so watch for a finger getting close
+  // to the button anywhere on the screen and dodge before it lands a tap
+  const DODGE_RADIUS = 70; // px — how close a finger can get before it flees
+  let lastTouchDodge = 0;
+
+  function distanceToButton(x, y){
+    const rect = noBtn.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    return Math.hypot(x - cx, y - cy);
+  }
+
+  document.addEventListener('touchmove', (e) => {
+    if (!screenQuestion.classList.contains('active')) return;
+    const touch = e.touches[0];
+    if (!touch) return;
+    const now = Date.now();
+    if (distanceToButton(touch.clientX, touch.clientY) < DODGE_RADIUS && now - lastTouchDodge > 250){
+      lastTouchDodge = now;
+      dodge();
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchstart', (e) => {
+    if (!screenQuestion.classList.contains('active')) return;
+    const touch = e.touches[0];
+    if (!touch) return;
+    if (distanceToButton(touch.clientX, touch.clientY) < DODGE_RADIUS){
+      lastTouchDodge = Date.now();
+      dodge();
+      if (e.target === noBtn) e.preventDefault();
+    }
+  }, { passive: false });
+
+  // ---------- yes → ask for a date ----------
+  yesBtn.addEventListener('click', () => {
+    screenQuestion.classList.remove('active');
+    screenDate.classList.add('active');
+  });
+
+  // ---------- submit date + send email via Formspree ----------
+  const dateInput = document.getElementById('date-input');
+  const submitBtn = document.getElementById('submit-btn');
+  const statusText = document.getElementById('status-text');
+
+  submitBtn.addEventListener('click', async () => {
+    if (!dateInput.value){
+      statusText.textContent = "pick a date first! 🙂";
+      statusText.className = 'status-text error';
+      return;
+    }
+
+    submitBtn.disabled = true;
+    statusText.textContent = "sending...";
+    statusText.className = 'status-text sending';
+
+    try {
+      const response = await fetch(FORMSPREE_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: visitorName,
+          answer: "Yes!",
+          available_date: dateInput.value
+        })
+      });
+
+      if (response.ok){
+        screenDate.classList.remove('active');
+        screenYes.classList.add('active');
+        launchConfetti();
+      } else {
+        statusText.textContent = "hmm, that didn't send — try again?";
+        statusText.className = 'status-text error';
+        submitBtn.disabled = false;
+      }
+    } catch (err) {
+      statusText.textContent = "connection hiccup — try again?";
+      statusText.className = 'status-text error';
+      submitBtn.disabled = false;
+    }
+  });
+
+  // ---------- confetti ----------
+  const canvas = document.getElementById('confetti-canvas');
+  const ctx = canvas.getContext('2d');
+  function resizeCanvas(){
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+
+  const confettiColors = ['#FF6FA5', '#FFE066', '#C9B6FF', '#3D2645', '#FF4785'];
+  let particles = [];
+
+  function launchConfetti(){
+    particles = [];
+    for (let i = 0; i < 160; i++){
+      particles.push({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * canvas.height * 0.5,
+        w: 6 + Math.random() * 6,
+        h: 8 + Math.random() * 10,
+        color: confettiColors[Math.floor(Math.random() * confettiColors.length)],
+        speedY: 2 + Math.random() * 3,
+        speedX: (Math.random() - 0.5) * 2,
+        rotation: Math.random() * 360,
+        spin: (Math.random() - 0.5) * 10
+      });
+    }
+    requestAnimationFrame(animateConfetti);
+  }
+
+  let confettiFrame = 0;
+  function animateConfetti(){
+    confettiFrame++;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let stillActive = false;
+    particles.forEach(p => {
+      p.y += p.speedY;
+      p.x += p.speedX;
+      p.rotation += p.spin;
+      if (p.y < canvas.height + 20) stillActive = true;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rotation * Math.PI / 180);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+      ctx.restore();
+    });
+    if (stillActive && confettiFrame < 400){
+      requestAnimationFrame(animateConfetti);
+    } else {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+</script>
+
+</body>
+</html>
